@@ -5,8 +5,10 @@ import com.chezticket.vendas.pedido.application.port.out.CriarSessaoDeCheckoutPo
 import com.chezticket.vendas.pedido.application.port.out.ItemDeCheckout;
 import com.chezticket.vendas.pedido.application.port.out.SolicitacaoDeCheckout;
 import com.stripe.exception.StripeException;
+import com.stripe.model.Coupon;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.CouponCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -64,8 +66,20 @@ class StripeCheckoutAdapter implements CriarSessaoDeCheckoutPort {
             params.addLineItem(lineItem("Taxa de serviço", solicitacao.valorTaxa(), 1));
         }
 
+        RequestOptions requestOptions = RequestOptions.builder().setApiKey(secretKey).build();
         try {
-            Session session = Session.create(params.build(), RequestOptions.builder().setApiKey(secretKey).build());
+            BigDecimal valorDesconto = solicitacao.valorDesconto();
+            if (valorDesconto != null && valorDesconto.compareTo(BigDecimal.ZERO) > 0) {
+                Coupon cupom = Coupon.create(CouponCreateParams.builder()
+                        .setAmountOff(emCentavos(valorDesconto))
+                        .setCurrency(MOEDA)
+                        .setDuration(CouponCreateParams.Duration.ONCE)
+                        .setName("Cupom de desconto")
+                        .build(), requestOptions);
+                params.addDiscount(SessionCreateParams.Discount.builder().setCoupon(cupom.getId()).build());
+            }
+
+            Session session = Session.create(params.build(), requestOptions);
             return session.getUrl();
         } catch (StripeException e) {
             throw new FalhaNoGatewayDePagamentoException("Falha ao abrir o checkout: " + e.getMessage());

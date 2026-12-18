@@ -136,8 +136,9 @@ public class PedidoService implements
         }
 
         reservas.estenderExpiracao(reserva.id(), LocalDateTime.now().plus(JANELA_DE_PAGAMENTO));
+        BigDecimal valorDesconto = pedido.subtotal().add(pedido.valorTaxa()).subtract(pedido.valorTotal());
         String checkoutUrl = criarCheckout.criar(
-                new SolicitacaoDeCheckout(pedido.id(), itensCheckout, valorTaxa, JANELA_DE_PAGAMENTO));
+                new SolicitacaoDeCheckout(pedido.id(), itensCheckout, valorTaxa, valorDesconto, JANELA_DE_PAGAMENTO));
         return new ResultadoPedido(pedido, checkoutUrl, List.of());
     }
 
