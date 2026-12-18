@@ -20,6 +20,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,19 +45,22 @@ class EventoController {
     private final GerenciarCicloDeVidaDoEventoUseCase cicloDeVida;
     private final RemoverEventoUseCase removerEvento;
     private final UploadUrlResolver uploads;
+    private final String frontendUrl;
 
     EventoController(CriarEventoUseCase criarEvento,
             AtualizarEventoUseCase atualizarEvento,
             ConsultarEventosUseCase consultarEventos,
             GerenciarCicloDeVidaDoEventoUseCase cicloDeVida,
             RemoverEventoUseCase removerEvento,
-            UploadUrlResolver uploads) {
+            UploadUrlResolver uploads,
+            @Value("${chezticket.frontend-url}") String frontendUrl) {
         this.criarEvento = criarEvento;
         this.atualizarEvento = atualizarEvento;
         this.consultarEventos = consultarEventos;
         this.cicloDeVida = cicloDeVida;
         this.removerEvento = removerEvento;
         this.uploads = uploads;
+        this.frontendUrl = frontendUrl.replaceAll("/+$", "");
     }
 
     @Operation(summary = "Lista eventos", description = "Filtros opcionais por status, categoria e organizador.")
@@ -75,6 +80,19 @@ class EventoController {
     @GetMapping("/{id}")
     EventoResponse detalhar(@PathVariable Long id) {
         return EventoResponse.de(consultarEventos.buscarPorId(id), uploads);
+    }
+
+    @Operation(summary = "Redireciona para a página pública do evento",
+            description = "Usado nos links de compartilhamento (WhatsApp, Instagram, Facebook, copiar link). "
+                    + "Valida que o evento existe e redireciona para a página do evento no front-end.")
+    @ApiResponse(responseCode = "302", description = "Redirecionado para a página do evento")
+    @ApiResponse(responseCode = "404", description = "Evento inexistente")
+    @GetMapping("/{id}/compartilhar")
+    ResponseEntity<Void> compartilhar(@PathVariable Long id) {
+        consultarEventos.buscarPorId(id);
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create(frontendUrl + "/#/evento?id=" + id))
+                .build();
     }
 
     @Operation(summary = "Cria um evento em rascunho")
