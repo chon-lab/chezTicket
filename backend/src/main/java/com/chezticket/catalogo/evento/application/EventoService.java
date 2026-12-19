@@ -9,6 +9,7 @@ import com.chezticket.catalogo.evento.application.port.in.GerenciarCicloDeVidaDo
 import com.chezticket.catalogo.evento.application.port.in.NovoEvento;
 import com.chezticket.catalogo.evento.application.port.in.RemoverEventoUseCase;
 import com.chezticket.catalogo.evento.application.port.out.EventoRepositorio;
+import com.chezticket.catalogo.evento.application.port.out.SincronizarSessoesDoEventoPort;
 import com.chezticket.catalogo.evento.application.port.out.VerificarCategoriaPort;
 import com.chezticket.catalogo.evento.application.port.out.VerificarPapelPort;
 import com.chezticket.catalogo.evento.domain.Evento;
@@ -31,12 +32,14 @@ public class EventoService implements
     private final EventoRepositorio repositorio;
     private final VerificarCategoriaPort verificarCategoria;
     private final VerificarPapelPort verificarPapel;
+    private final SincronizarSessoesDoEventoPort sincronizarSessoes;
 
     public EventoService(EventoRepositorio repositorio, VerificarCategoriaPort verificarCategoria,
-            VerificarPapelPort verificarPapel) {
+            VerificarPapelPort verificarPapel, SincronizarSessoesDoEventoPort sincronizarSessoes) {
         this.repositorio = repositorio;
         this.verificarCategoria = verificarCategoria;
         this.verificarPapel = verificarPapel;
+        this.sincronizarSessoes = sincronizarSessoes;
     }
 
     @Override
@@ -96,14 +99,18 @@ public class EventoService implements
     public Evento cancelar(Long eventoId) {
         Evento evento = carregar(eventoId);
         evento.cancelar();
-        return repositorio.salvar(evento);
+        Evento salvo = repositorio.salvar(evento);
+        sincronizarSessoes.cancelarSessoesDoEvento(eventoId);
+        return salvo;
     }
 
     @Override
     public Evento encerrar(Long eventoId) {
         Evento evento = carregar(eventoId);
         evento.encerrar();
-        return repositorio.salvar(evento);
+        Evento salvo = repositorio.salvar(evento);
+        sincronizarSessoes.cancelarSessoesDoEvento(eventoId);
+        return salvo;
     }
 
     @Override

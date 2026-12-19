@@ -12,6 +12,7 @@ import com.chezticket.catalogo.evento.application.port.in.DadosEvento;
 import com.chezticket.catalogo.evento.application.port.in.FiltroEventos;
 import com.chezticket.catalogo.evento.application.port.in.NovoEvento;
 import com.chezticket.catalogo.evento.application.port.out.EventoRepositorio;
+import com.chezticket.catalogo.evento.application.port.out.SincronizarSessoesDoEventoPort;
 import com.chezticket.catalogo.evento.application.port.out.VerificarCategoriaPort;
 import com.chezticket.catalogo.evento.application.port.out.VerificarPapelPort;
 import com.chezticket.catalogo.evento.domain.ClassificacaoEtaria;
@@ -47,11 +48,14 @@ class EventoServiceTest {
     @Mock
     VerificarPapelPort verificarPapel;
 
+    @Mock
+    SincronizarSessoesDoEventoPort sincronizarSessoes;
+
     EventoService service;
 
     @BeforeEach
     void setUp() {
-        service = new EventoService(repositorio, verificarCategoria, verificarPapel);
+        service = new EventoService(repositorio, verificarCategoria, verificarPapel, sincronizarSessoes);
     }
 
     private Evento rascunhoExistente() {
@@ -150,6 +154,32 @@ class EventoServiceTest {
                 .isInstanceOf(TransicaoDeStatusInvalidaException.class);
 
         verify(repositorio, never()).salvar(any());
+    }
+
+    @Test
+    void deveCancelarSessoesAoCancelarEvento() {
+        Evento evento = rascunhoExistente();
+        evento.publicar();
+        when(repositorio.buscarPorId(1L)).thenReturn(Optional.of(evento));
+        when(repositorio.salvar(any(Evento.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Evento cancelado = service.cancelar(1L);
+
+        assertThat(cancelado.status()).isEqualTo(StatusEvento.CANCELADO);
+        verify(sincronizarSessoes).cancelarSessoesDoEvento(1L);
+    }
+
+    @Test
+    void deveCancelarSessoesAoEncerrarEvento() {
+        Evento evento = rascunhoExistente();
+        evento.publicar();
+        when(repositorio.buscarPorId(1L)).thenReturn(Optional.of(evento));
+        when(repositorio.salvar(any(Evento.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Evento encerrado = service.encerrar(1L);
+
+        assertThat(encerrado.status()).isEqualTo(StatusEvento.ENCERRADO);
+        verify(sincronizarSessoes).cancelarSessoesDoEvento(1L);
     }
 
     @Test
